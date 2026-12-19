@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="my">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Calendar Admin — Supabase + Cloudflare Pages</title>
+  <style>
+    :root {
+      --bg: #f3f6fb; --surface: #ffffff; --text: #0f172a; --muted: #64748b;
+      --border: #e2e8f0; --accent: #2563eb; --danger: #dc2626; --tag-bg: #eff6ff; --tag-text: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: "Pyidaungsu", "Noto Sans Myanmar", system-ui, sans-serif; background: var(--bg); color: var(--text); }
+    header {
+      background: var(--surface); border-bottom: 1px solid var(--border); padding: 14px 24px;
+      display: flex; flex-wrap: wrap; gap: 12px; justify-content: space-between; align-items: center;
+    }
+    .brand-title { font-size: 17px; font-weight: 700; }
+    .brand-sub { font-size: 12px; color: var(--muted); }
+    input, select, textarea, button, a.btn-link {
+      font-family: inherit; font-size: 13px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--surface); color: var(--text); padding: 7px 11px; text-decoration: none;
+    }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    button.danger { background: var(--danger); color: #fff; border-color: var(--danger); padding: 4px 8px; font-size: 12px; }
+    .login-wrap { max-width: 420px; margin: 48px auto; padding: 24px; }
+    .workspace { max-width: 1360px; margin: 20px auto; padding: 0 20px; display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(360px, 1fr); gap: 18px; align-items: start; }
+    .card { background: var(--surface); border: 1px solid var(--border); border-radius: 14px; padding: 18px; box-shadow: 0 1px 3px rgba(15,23,42,0.04); }
+    .field { margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; font-weight: 600; color: #334155; }
+    .event-card { border: 1px solid var(--border); border-left: 4px solid #2563eb; border-radius: 10px; padding: 12px 14px; margin-bottom: 10px; background: #fff; }
+    .event-card.card-daily { border: 1px solid #cbd5e1; border-left: 4px solid #64748b; background: transparent; padding-left: 14px; box-shadow: none; }
+    .event-card.card-weekly { border-left-color: #f59e0b; }
+    .event-card.card-monthly { border-left-color: #f97316; }
+    .event-card.card-quarterly { border-left-color: #7e22ce; }
+    .event-card.card-yearly { border-left-color: #dc2626; }
+    .pill-scope { font-size: 11px; font-weight: 600; padding: 2px 7px; border-radius: 5px; }
+    .scope-daily {
+      background: transparent;
+      color: #0f172a;
+      border: 1px solid #94a3b8;
+      border-left: 3px solid #64748b;
+      padding-left: 7px;
+      font-weight: 600;
+    }
+    .scope-weekly { background: #f59e0b; color: #fff; }
+    .scope-monthly { background: #f97316; color: #fff; }
+    .scope-quarterly { background: #7e22ce; color: #fff; }
+    .scope-yearly { background: #dc2626; color: #fff; }
+    .scope-onetime { background: #2563eb; color: #fff; }
+    .status-msg { font-size: 12px; margin-top: 8px; padding: 8px 10px; border-radius: 8px; display: none; }
+    .status-msg.ok { display: block; background: #ecfdf5; color: #065f46; border: 1px solid #a7f3d0; }
+    .status-msg.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+    @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand-title">Calendar Admin Panel (Supabase)</div>
+      <div class="brand-sub" id="userLabel">Not signed in</div>
+    </div>
+    <div style="display:flex; gap:8px; align-items:center;">
+      <a class="btn-link" href="./index.html">Public Calendar</a>
+      <button id="logoutBtn" style="display:none;">Sign Out</button>
+    </div>
+  </header>
+
+  <section class="card login-wrap" id="loginCard">
+    <h2 style="margin:0 0 6px; font-size:18px;">Admin Sign In</h2>
+    <p class="brand-sub" style="margin:0 0 14px;">Supabase Auth email/password နဲ့ ဝင်ပါ။</p>
+    <form id="loginForm">
+      <div class="field"><label>Email</label><input type="email" id="loginEmail" required placeholder="admin@example.com" /></div>
+      <div class="field"><label>Password</label><input type="password" id="loginPassword" required /></div>
+      <button type="submit" class="primary" style="width:100%;">Sign In</button>
+      <div id="loginMsg" class="status-msg"></div>
+    </form>
+  </section>
+
+  <main class="workspace" id="adminWorkspace" style="display:none;">
+    <section class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; margin-bottom:12px; flex-wrap:wrap;">
+        <h3 style="margin:0; font-size:16px;">Events (<span id="eventCount">0</span>)</h3>
+        <div style="display:flex; gap:8px;">
+          <input type="search" id="adminSearch" placeholder="Search..." />
+          <button id="newBtn">+ New Event</button>
+        </div>
+      </div>
+      <div id="eventsList"></div>
+    </section>
+
+    <section class="card">
+      <h3 style="margin:0 0 12px; font-size:16px;" id="formTitle">Create Event</h3>
+      <form id="eventForm">
+        <div class="field"><label>Summary</label><input id="summaryInput" required /></div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="field">
+            <label>Scope</label>
+            <select id="scopeInput">
+              <option value="daily">daily</option>
+              <option value="weekly">weekly</option>
+              <option value="monthly">monthly</option>
+              <option value="quarterly">quarterly</option>
+              <option value="yearly">yearly</option>
+              <option value="onetime">onetime</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>Visibility</label>
+            <select id="visibilityInput">
+              <option value="All">All</option>
+              <option value="Team">Team</option>
+              <option value="Sayargyi">Sayargyi</option>
+              <option value="Admin">Admin</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="field"><label>Start Date</label><input type="date" id="startDateInput" value="2027-01-01" required /></div>
+          <div class="field"><label>End Date</label><input type="date" id="endDateInput" value="2027-01-01" required /></div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="field"><label>Start Time</label><input type="time" id="startTimeInput" value="09:00" required /></div>
+          <div class="field"><label>End Time</label><input type="time" id="endTimeInput" value="10:00" required /></div>
+        </div>
+        <div class="field">
+          <label>Repeat Preset</label>
+          <select id="repeatPreset">
+            <option value="NONE">One-time</option>
+            <option value="DAILY">Daily until 2027-12-31</option>
+            <option value="WEEKLY">Weekly until 2027-12-31</option>
+            <option value="MONTHLY">Monthly until 2027-12-31</option>
+            <option value="QUARTERLY">Quarterly until 2027-12-31</option>
+            <option value="YEARLY">Yearly</option>
+            <option value="CUSTOM">Custom RRULE</option>
+          </select>
+        </div>
+        <div class="field" id="customRruleWrap" style="display:none;">
+          <label>Custom RRULE</label><input id="rruleInput" />
+        </div>
+        <div class="field"><label>Description</label><textarea id="descInput" rows="2"></textarea></div>
+        <div class="field"><label>UID (optional)</label><input id="uidInput" placeholder="auto-generated" /></div>
+        <button type="submit" class="primary" style="width:100%;" id="saveBtn">Save Event</button>
+        <div id="statusMsg" class="status-msg"></div>
+      </form>
+    </section>
+  </main>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+    const { SUPABASE_URL, SUPABASE_ANON_KEY, TIMEZONE } = window.CAL_CONFIG;
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let events = [];
+    let editingUid = "";
+
+    function showMsg(id, text, ok = true) {
+      const el = document.getElementById(id);
+      el.textContent = text;
+      el.className = "status-msg " + (ok ? "ok" : "err");
+    }
+
+    function presetToRrule(preset) {
+      switch (preset) {
+        case "DAILY": return "FREQ=DAILY;UNTIL=20271231T172959Z";
+        case "WEEKLY": return "FREQ=WEEKLY;UNTIL=20271231T172959Z";
+        case "MONTHLY": return "FREQ=MONTHLY;UNTIL=20271231T172959Z";
+        case "QUARTERLY": return "FREQ=MONTHLY;INTERVAL=3;UNTIL=20271231T172959Z";
+        case "YEARLY": return "FREQ=YEARLY";
+        default: return "";
+      }
+    }
+
+    function resetForm() {
+      editingUid = "";
+      document.getElementById("formTitle").textContent = "Create Event";
+      document.getElementById("saveBtn").textContent = "Save Event";
+      document.getElementById("eventForm").reset();
+      document.getElementById("startDateInput").value = "2027-01-01";
+      document.getElementById("endDateInput").value = "2027-01-01";
+      document.getElementById("startTimeInput").value = "09:00";
+      document.getElementById("endTimeInput").value = "10:00";
+      document.getElementById("customRruleWrap").style.display = "none";
+    }
+
+    function renderEvents() {
+      const q = document.getElementById("adminSearch").value.trim().toLowerCase();
+      const rows = events.filter((e) => !q || (e.summary || "").toLowerCase().includes(q) || (e.description || "").toLowerCase().includes(q));
+      document.getElementById("eventCount").textContent = rows.length;
+      document.getElementById("eventsList").innerHTML = rows.map((ev) => `
+        <article class="event-card card-${ev.scope || "onetime"}">
+          <div style="display:flex; gap:6px; flex-wrap:wrap; font-size:12px; color:#64748b; margin-bottom:4px;">
+            <strong>${ev.start_local.replace("T", " ")}</strong>
+            <span class="pill-scope scope-${ev.scope || "onetime"}">${ev.scope}</span>
+            <span>${ev.visibility}</span>
+          </div>
+          <div style="font-weight:700;">${ev.summary}</div>
+          <div style="font-size:13px; color:#334155;">${ev.description || ""}</div>
+          <div style="display:flex; gap:6px; margin-top:8px;">
+            <button data-edit="${ev.uid}">Edit</button>
+            <button class="danger" data-del="${ev.uid}">Delete</button>
+          </div>
+        </article>
+      `).join("") || `<div class="brand-sub">No events found.</div>`;
+
+      document.querySelectorAll("[data-edit]").forEach((btn) => {
+        btn.onclick = () => {
+          const ev = events.find((x) => x.uid === btn.dataset.edit);
+          if (!ev) return;
+          editingUid = ev.uid;
+          document.getElementById("formTitle").textContent = "Edit Event";
+          document.getElementById("saveBtn").textContent = "Update Event";
+          document.getElementById("uidInput").value = ev.uid;
+          document.getElementById("summaryInput").value = ev.summary;
+          document.getElementById("scopeInput").value = ev.scope;
+          document.getElementById("visibilityInput").value = ev.visibility;
+          document.getElementById("startDateInput").value = ev.start_local.slice(0, 10);
+          document.getElementById("endDateInput").value = ev.end_local.slice(0, 10);
+          document.getElementById("startTimeInput").value = ev.start_local.slice(11, 16);
+          document.getElementById("endTimeInput").value = ev.end_local.slice(11, 16);
+          document.getElementById("descInput").value = ev.description || "";
+          document.getElementById("rruleInput").value = ev.rrule || "";
+        };
+      });
+
+      document.querySelectorAll("[data-del]").forEach((btn) => {
+        btn.onclick = async () => {
+          if (!confirm("Delete this event?")) return;
+          const { error } = await supabase.from("events").delete().eq("uid", btn.dataset.del);
+          if (error) return showMsg("statusMsg", error.message, false);
+          showMsg("statusMsg", "Deleted.", true);
+          await loadEvents();
+        };
+      });
+    }
+
+    async function loadEvents() {
+      const { data, error } = await supabase.from("events").select("*").order("start_local", { ascending: true });
+      if (error) return showMsg("statusMsg", error.message, false);
+      events = data || [];
+      renderEvents();
+    }
+
+    document.getElementById("repeatPreset").onchange = (e) => {
+      const isCustom = e.target.value === "CUSTOM";
+      document.getElementById("customRruleWrap").style.display = isCustom ? "flex" : "none";
+      if (!isCustom) document.getElementById("rruleInput").value = presetToRrule(e.target.value);
+    };
+    document.getElementById("newBtn").onclick = resetForm;
+    document.getElementById("adminSearch").oninput = renderEvents;
+
+    document.getElementById("eventForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const sDate = document.getElementById("startDateInput").value;
+      const eDate = document.getElementById("endDateInput").value || sDate;
+      const sTime = document.getElementById("startTimeInput").value || "09:00";
+      const eTime = document.getElementById("endTimeInput").value || "10:00";
+      const preset = document.getElementById("repeatPreset").value;
+      const rrule = preset === "CUSTOM" ? document.getElementById("rruleInput").value.trim() : presetToRrule(preset);
+      const uid = editingUid || (document.getElementById("uidInput").value.trim()) || `evt-${Date.now()}@global-calendar-2027`;
+
+      const payload = {
+        uid,
+        scope: document.getElementById("scopeInput").value,
+        visibility: document.getElementById("visibilityInput").value,
+        summary: document.getElementById("summaryInput").value.trim(),
+        description: document.getElementById("descInput").value.trim(),
+        start_local: `${sDate}T${sTime}:00`,
+        end_local: `${eDate}T${eTime}:00`,
+        timezone: TIMEZONE || "Asia/Yangon",
+        rrule
+      };
+
+      const { error } = await supabase.from("events").upsert(payload, { onConflict: "uid" });
+      if (error) return showMsg("statusMsg", error.message, false);
+      showMsg("statusMsg", "Saved to Supabase.", true);
+      resetForm();
+      await loadEvents();
+    };
+
+    document.getElementById("loginForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) return showMsg("loginMsg", error.message, false);
+    };
+
+    document.getElementById("logoutBtn").onclick = async () => {
+      await supabase.auth.signOut();
+    };
+
+    supabase.auth.onAuthStateChange(async (_event, session) => {
+      const user = session?.user;
+      document.getElementById("loginCard").style.display = user ? "none" : "block";
+      document.getElementById("adminWorkspace").style.display = user ? "grid" : "none";
+      document.getElementById("logoutBtn").style.display = user ? "inline-block" : "none";
+      document.getElementById("userLabel").textContent = user ? `Signed in: ${user.email}` : "Not signed in";
+      if (user) await loadEvents();
+    });
+  </script>
+</body>
+</html>
