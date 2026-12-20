@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="my">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Sayargyi_Dr Soe Lwin's Global Calendar (2027) — Public</title>
+  <style>
+    :root {
+      --bg: #f3f6fb;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --accent: #2563eb;
+      --danger: #dc2626;
+      --tag-bg: #eff6ff;
+      --tag-text: #1d4ed8;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: "Pyidaungsu", "Noto Sans Myanmar", system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 14px 24px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .brand-title { font-size: 17px; font-weight: 700; }
+    .brand-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .controls { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+    .legend { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 6px; }
+    input, select, button, a.btn-link {
+      font-family: inherit;
+      font-size: 13px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 7px 11px;
+      text-decoration: none;
+    }
+    button { cursor: pointer; }
+    button.primary { background: var(--accent); color: #fff; border-color: var(--accent); font-weight: 600; }
+    .role-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: #eff6ff; color: #1d4ed8; border: 1px solid #bfdbfe;
+      padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    }
+    .layer-bar {
+      display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 8px;
+    }
+    .layer-label {
+      font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+      color: #64748b; text-transform: uppercase; margin-right: 2px;
+    }
+    .layer-pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 14px; border-radius: 999px; border: 1px solid #cbd5e1;
+      background: #ffffff; color: #0f172a; font-size: 13px; font-weight: 600;
+      cursor: pointer; transition: all 0.15s ease;
+    }
+    .layer-pill:hover:not(:disabled) { border-color: #94a3b8; background: #f8fafc; }
+    .layer-pill.active { background: #0b1324; color: #ffffff; border-color: #0b1324; }
+    .layer-pill:disabled { opacity: 0.45; cursor: not-allowed; }
+    .layer-dot { width: 8px; height: 8px; border-radius: 999px; flex-shrink: 0; }
+    .layer-dot.sayargyi { background: #10b981; }
+    .layer-dot.team { background: #6366f1; }
+
+    .workspace {
+      max-width: 1360px;
+      margin: 20px auto;
+      padding: 0 20px;
+      display: grid;
+      grid-template-columns: minmax(0, 1.85fr) minmax(320px, 1fr);
+      gap: 18px;
+      align-items: start;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+    }
+    .cal-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .nav-group { display: flex; align-items: center; gap: 8px; }
+    .nav-btn {
+      width: 34px; height: 34px; padding: 0;
+      display: inline-flex; align-items: center; justify-content: center;
+      border-radius: 9px; font-weight: 700; cursor: pointer;
+    }
+    .dow-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      border-bottom: 1px solid var(--border);
+      text-align: center;
+      font-size: 11px;
+      font-weight: 700;
+    }
+    .dow-grid div { padding: 10px 4px; color: var(--muted); }
+    .dow-grid div:first-child { color: var(--danger); }
+    .dow-grid div:last-child { color: var(--accent); }
+    .month-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+    }
+    .day-cell {
+      min-height: 104px;
+      border-right: 1px solid var(--border);
+      border-bottom: 1px solid var(--border);
+      padding: 8px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+    }
+    .day-cell:nth-child(7n) { border-right: none; }
+    .day-cell.muted-day { background: #f8fafc; color: #94a3b8; }
+    .day-cell.selected {
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+      background: #eff6ff;
+    }
+    .day-top { display: flex; justify-content: space-between; font-size: 13px; font-weight: 600; }
+    .day-num.sun { color: var(--danger); }
+    .day-num.sat { color: var(--accent); }
+
+    /* Scope Color Coding */
+    .event-pill,
+    .pill-scope {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 7px;
+      border-radius: 5px;
+      border-left: 3px solid transparent;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .scope-daily {
+      background: transparent;
+      color: #0f172a;
+      border: 1px solid #94a3b8;
+      border-left: 3px solid #64748b;
+      padding-left: 7px;
+      font-weight: 600;
+    }
+    .scope-weekly { background: #f59e0b; color: #ffffff; border-left-color: #b45309; }
+    .scope-monthly { background: #f97316; color: #ffffff; border-left-color: #c2410c; }
+    .scope-quarterly { background: #7e22ce; color: #ffffff; border-left-color: #581c87; }
+    .scope-yearly { background: #dc2626; color: #ffffff; border-left-color: #991b1b; }
+    .scope-onetime, .scope-custom { background: #2563eb; color: #ffffff; border-left-color: #1e40af; }
+
+    .detail-card { padding: 18px; }
+    .detail-date { font-size: 20px; font-weight: 700; margin: 6px 0 2px; }
+    .event-card {
+      border: 1px solid var(--border);
+      border-left: 4px solid #2563eb;
+      border-radius: 10px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    .event-card.card-daily { border: 1px solid #cbd5e1; border-left: 4px solid #64748b; background: transparent; padding-left: 14px; box-shadow: none; }
+    .event-card.card-weekly { border-left-color: #f59e0b; }
+    .event-card.card-monthly { border-left-color: #f97316; }
+    .event-card.card-quarterly { border-left-color: #7e22ce; }
+    .event-card.card-yearly { border-left-color: #dc2626; }
+    .event-card.card-onetime { border-left-color: #2563eb; }
+
+    .event-meta { display: flex; flex-wrap: wrap; gap: 6px; font-size: 12px; color: var(--muted); margin-bottom: 6px; align-items: center; }
+    .pill-role { background: var(--tag-bg); color: var(--tag-text); padding: 2px 8px; border-radius: 999px; font-weight: 600; }
+    .event-title { font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .event-desc { font-size: 13px; color: #334155; line-height: 1.5; white-space: pre-line; }
+
+    .modal-backdrop { position: fixed; inset: 0; background: rgba(15,23,42,0.45); display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50; }
+    .modal-backdrop.open { display: flex; }
+    .modal-card { width: 100%; max-width: 400px; background: #fff; border-radius: 14px; padding: 20px; border: 1px solid var(--border); }
+    .field { margin-bottom: 10px; display: flex; flex-direction: column; gap: 4px; }
+    .field label { font-size: 12px; font-weight: 600; color: #334155; }
+    .status-msg { font-size: 12px; margin-top: 8px; padding: 8px 10px; border-radius: 8px; display: none; }
+    .status-msg.err { display: block; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+
+    @media (max-width: 980px) { .workspace { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <div class="brand-title">Sayargyi_Dr Soe Lwin's Global Calendar (2027)</div>
+      <div class="brand-sub" id="metaSub">Supabase Live Public View · Loading...</div>
+      <div class="legend">
+        <span class="pill-scope scope-daily">Daily</span>
+        <span class="pill-scope scope-weekly">Weekly</span>
+        <span class="pill-scope scope-monthly">Monthly</span>
+        <span class="pill-scope scope-quarterly">Quarterly</span>
+        <span class="pill-scope scope-yearly">Yearly</span>
+        <span class="pill-scope scope-onetime">One-time</span>
+      </div>
+      <div class="layer-bar" id="layerBar" aria-label="Visibility layers">
+        <span class="layer-label">LAYER:</span>
+        <button type="button" class="layer-pill active" data-layer="All">All</button>
+        <button type="button" class="layer-pill" data-layer="Sayargyi">
+          <span class="layer-dot sayargyi"></span>Sayargyi
+        </button>
+        <button type="button" class="layer-pill" data-layer="Team">
+          <span class="layer-dot team"></span>Team
+        </button>
+      </div>
+    </div>
+    <div class="controls">
+      <span class="role-badge" id="roleBadge">Role: Public (All)</span>
+      <select id="scopeFilter">
+        <option value="all">All Scopes</option>
+        <option value="daily">Daily</option>
+        <option value="weekly">Weekly</option>
+        <option value="monthly">Monthly</option>
+        <option value="quarterly">Quarterly</option>
+        <option value="yearly">Yearly</option>
+      </select>
+      <input id="searchInput" type="search" placeholder="Search event..." />
+      <button type="button" class="primary" id="openLoginBtn">Sign In</button>
+      <button type="button" id="signOutBtn" style="display:none;">Sign Out</button>
+      <a class="btn-link" href="./admin.html">Admin Login</a>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <section class="card">
+      <div class="cal-head">
+        <div class="nav-group">
+          <button class="nav-btn" id="prevMonthBtn">&lt;</button>
+          <select id="monthSelect"></select>
+          <button class="nav-btn" id="nextMonthBtn">&gt;</button>
+        </div>
+        <div class="brand-sub" id="visibilityHint">Showing: All</div>
+      </div>
+      <div class="dow-grid">
+        <div>SUN</div><div>MON</div><div>TUE</div><div>WED</div><div>THU</div><div>FRI</div><div>SAT</div>
+      </div>
+      <div class="month-grid" id="monthGrid"></div>
+    </section>
+
+    <aside class="card detail-card">
+      <div class="brand-sub">SELECTED DAY SCHEDULE</div>
+      <div class="detail-date" id="selectedDateTitle">Friday, January 1, 2027</div>
+      <div class="brand-sub" id="selectedCountText" style="margin-bottom:14px;">0 activities scheduled</div>
+      <div id="selectedEventsList"></div>
+    </aside>
+  </main>
+
+  <div class="modal-backdrop" id="loginModal">
+    <div class="modal-card">
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+        <h3 style="margin:0; font-size:17px;">Sign In (Team / Sayargyi / Admin)</h3>
+        <button type="button" id="closeLoginBtn">✕</button>
+      </div>
+      <form id="loginForm">
+        <div class="field"><label>Email</label><input type="email" id="loginEmail" required /></div>
+        <div class="field"><label>Password</label><input type="password" id="loginPassword" required /></div>
+        <button type="submit" class="primary" style="width:100%;">Sign In</button>
+        <div id="loginError" class="status-msg"></div>
+      </form>
+    </div>
+  </div>
+
+  <script src="./config.js"></script>
+  <script type="module">
+    import { createClient } from "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+
+    const MONTH_NAMES = [
+      "January", "February", "March", "April", "May", "June",
+      "July", "August", "September", "October", "November", "December"
+    ];
+    const WEEKDAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+    const { SUPABASE_URL, SUPABASE_ANON_KEY, TIMEZONE } = window.CAL_CONFIG;
+    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+    let currentUser = null;
+    let currentRole = "Public"; // Public | Team | Sayargyi | Admin
+    let selectedLayer = "All"; // All | Sayargyi | Team
+    let allEvents = [];
+    let filteredEvents = [];
+    let currentYear = 2027;
+    let currentMonth = 0;
+    let selectedDateStr = "2027-01-01";
+
+    const monthSelect = document.getElementById("monthSelect");
+    [2027, 2028].forEach((yr) => {
+      MONTH_NAMES.forEach((name, idx) => {
+        const opt = document.createElement("option");
+        opt.value = `${yr}-${idx}`;
+        opt.textContent = `${name} ${yr}`;
+        monthSelect.appendChild(opt);
+      });
+    });
+
+    function allowedVisibilitiesForRole(role) {
+      if (role === "Admin") return ["All", "Team", "Sayargyi", "Admin"];
+      if (role === "Sayargyi") return ["All", "Team", "Sayargyi"];
+      if (role === "Team") return ["All", "Team"];
+      return ["All"];
+    }
+
+    function fmtDate(y, m, d) {
+      return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+    }
+    function parseLocalDate(iso) {
+      const [y, m, d] = iso.slice(0, 10).split("-").map(Number);
+      return { y, m: m - 1, d };
+    }
+    function normalizeScope(ev) {
+      const raw = (ev.scope || "").toLowerCase().trim();
+      if (["daily", "weekly", "monthly", "quarterly", "yearly"].includes(raw)) return raw;
+      const r = (ev.rrule || "").toUpperCase();
+      if (r.includes("FREQ=DAILY")) return "daily";
+      if (r.includes("FREQ=WEEKLY")) return "weekly";
+      if (r.includes("FREQ=MONTHLY") && r.includes("INTERVAL=3")) return "quarterly";
+      if (r.includes("FREQ=MONTHLY")) return "monthly";
+      if (r.includes("FREQ=YEARLY")) return "yearly";
+      return "onetime";
+    }
+    function occursOnDate(ev, y, m, d) {
+      const start = parseLocalDate(ev.start_local);
+      const target = new Date(y, m, d);
+      const startDate = new Date(start.y, start.m, start.d);
+      if (target < startDate) return false;
+      const rrule = (ev.rrule || "").toUpperCase();
+      if (!rrule) return start.y === y && start.m === m && start.d === d;
+      const untilMatch = rrule.match(/UNTIL=(\d{4})(\d{2})(\d{2})/);
+      if (untilMatch) {
+        const untilDate = new Date(Number(untilMatch[1]), Number(untilMatch[2]) - 1, Number(untilMatch[3]));
+        if (target > untilDate) return false;
+      }
+      if (rrule.includes("FREQ=DAILY")) return true;
+      if (rrule.includes("FREQ=WEEKLY")) return target.getDay() === startDate.getDay();
+      if (rrule.includes("FREQ=MONTHLY")) {
+        const intMatch = rrule.match(/INTERVAL=(\d+)/);
+        const interval = intMatch ? Number(intMatch[1]) : 1;
+        const monthDiff = (y - start.y) * 12 + (m - start.m);
+        return monthDiff >= 0 && monthDiff % interval === 0 && d === start.d;
+      }
+      if (rrule.includes("FREQ=YEARLY")) return m === start.m && d === start.d;
+      return start.y === y && start.m === m && start.d === d;
+    }
+    function formatTimeRange(ev) {
+      const to12 = (hm) => {
+        const [hh, mm] = hm.split(":").map(Number);
+        const ap = hh >= 12 ? "PM" : "AM";
+        return `${hh % 12 || 12}:${String(mm).padStart(2, "0")} ${ap}`;
+      };
+      return `${to12(ev.start_local.slice(11, 16))} - ${to12(ev.end_local.slice(11, 16))}`;
+    }
+    function recurrenceLabel(ev) {
+      const r = (ev.rrule || "").toUpperCase();
+      if (!r) return "One-time";
+      if (r.includes("FREQ=DAILY")) return "Daily";
+      if (r.includes("FREQ=WEEKLY")) return "Weekly";
+      if (r.includes("FREQ=MONTHLY") && r.includes("INTERVAL=3")) return "Quarterly";
+      if (r.includes("FREQ=MONTHLY")) return "Monthly";
+      if (r.includes("FREQ=YEARLY")) return "Yearly";
+      return "Recurring";
+    }
+
+    function syncLayerPills() {
+      const allowed = allowedVisibilitiesForRole(currentRole);
+      if (!allowed.includes(selectedLayer)) {
+        selectedLayer = "All";
+      }
+      document.querySelectorAll("#layerBar .layer-pill").forEach((btn) => {
+        const layer = btn.dataset.layer;
+        const isAllowed = allowed.includes(layer);
+        btn.disabled = !isAllowed;
+        btn.classList.toggle("active", selectedLayer === layer);
+        btn.title = isAllowed ? `Show ${layer}` : `Sign in with ${layer} / Admin role to view`;
+      });
+    }
+
+    function applyFilters() {
+      syncLayerPills();
+      const scope = document.getElementById("scopeFilter").value;
+      const q = document.getElementById("searchInput").value.trim().toLowerCase();
+      const allowed = allowedVisibilitiesForRole(currentRole);
+
+      filteredEvents = allEvents.filter((ev) => {
+        const vis = ev.visibility || "All";
+        const matchRole = allowed.includes(vis);
+        const matchLayer = selectedLayer === "All" ? true : vis === selectedLayer;
+        const matchScope = scope === "all" || normalizeScope(ev) === scope;
+        const matchQ = !q || (ev.summary || "").toLowerCase().includes(q) || (ev.description || "").toLowerCase().includes(q);
+        return matchRole && matchLayer && matchScope && matchQ;
+      });
+
+      document.getElementById("visibilityHint").textContent =
+        selectedLayer === "All" ? `Showing: ${allowed.join(" + ")}` : `Showing: ${selectedLayer}`;
+      document.getElementById("metaSub").textContent =
+        `Supabase Live · ${currentUser ? currentUser.email : "Public"} · Timezone: ${TIMEZONE || "Asia/Yangon"} · ${filteredEvents.length} events`;
+
+      renderCalendar();
+      renderSelectedDay();
+    }
+
+    function renderCalendar() {
+      monthSelect.value = `${currentYear}-${currentMonth}`;
+      const grid = document.getElementById("monthGrid");
+      const firstDay = new Date(currentYear, currentMonth, 1).getDay();
+      const daysInMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+      const prevDays = new Date(currentYear, currentMonth, 0).getDate();
+
+      const cells = [];
+      for (let i = firstDay - 1; i >= 0; i--) cells.push({ y: currentYear, m: currentMonth - 1, d: prevDays - i, muted: true });
+      for (let d = 1; d <= daysInMonth; d++) cells.push({ y: currentYear, m: currentMonth, d, muted: false });
+      while (cells.length % 7 !== 0) {
+        const nextD = cells.length - (firstDay + daysInMonth) + 1;
+        cells.push({ y: currentYear, m: currentMonth + 1, d: nextD, muted: true });
+      }
+
+      grid.innerHTML = cells.map((c) => {
+        const dt = new Date(c.y, c.m, c.d);
+        const dateStr = fmtDate(dt.getFullYear(), dt.getMonth(), dt.getDate());
+        const dayEvs = filteredEvents.filter((ev) => occursOnDate(ev, dt.getFullYear(), dt.getMonth(), dt.getDate()));
+        const dow = dt.getDay();
+        const dowClass = dow === 0 ? "sun" : dow === 6 ? "sat" : "";
+        const pills = dayEvs.slice(0, 2).map((ev) => {
+          const sc = normalizeScope(ev);
+          return `<div class="event-pill scope-${sc}" title="${ev.summary} (${sc})">${ev.summary}</div>`;
+        }).join("");
+        const more = dayEvs.length > 2 ? `<div class="brand-sub">+${dayEvs.length - 2} more</div>` : "";
+        return `
+          <div class="day-cell ${c.muted ? "muted-day" : ""} ${dateStr === selectedDateStr ? "selected" : ""}" data-date="${dateStr}">
+            <div class="day-top"><span class="day-num ${dowClass}">${dt.getDate()}</span><span>${dayEvs.length || ""}</span></div>
+            ${pills}${more}
+          </div>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".day-cell").forEach((el) => {
+        el.onclick = () => {
+          selectedDateStr = el.dataset.date;
+          const [y, m] = selectedDateStr.split("-").map(Number);
+          currentYear = y;
+          currentMonth = m - 1;
+          renderCalendar();
+          renderSelectedDay();
+        };
+      });
+    }
+
+    function renderSelectedDay() {
+      const [y, m, d] = selectedDateStr.split("-").map(Number);
+      const dt = new Date(y, m - 1, d);
+      document.getElementById("selectedDateTitle").textContent = `${WEEKDAYS[dt.getDay()]}, ${MONTH_NAMES[m - 1]} ${d}, ${y}`;
+      const dayEvs = filteredEvents.filter((ev) => occursOnDate(ev, y, m - 1, d));
+      document.getElementById("selectedCountText").textContent = `${dayEvs.length} ${dayEvs.length === 1 ? "activity" : "activities"} scheduled`;
+      document.getElementById("selectedEventsList").innerHTML = dayEvs.length
+        ? dayEvs.map((ev) => {
+            const sc = normalizeScope(ev);
+            return `
+              <article class="event-card card-${sc}">
+                <div class="event-meta">
+                  <strong>${formatTimeRange(ev)}</strong>
+                  <span class="pill-role">${ev.visibility}</span>
+                  <span class="pill-scope scope-${sc}">${recurrenceLabel(ev)}</span>
+                </div>
+                <div class="event-title">${ev.summary}</div>
+                <div class="event-desc">${ev.description || ""}</div>
+              </article>
+            `;
+          }).join("")
+        : `<div class="brand-sub">No scheduled items for this day.</div>`;
+    }
+
+    async function fetchRoleForUser(userId) {
+      const { data, error } = await supabase.from("profiles").select("role").eq("id", userId).maybeSingle();
+      if (error || !data?.role) return "Team";
+      return data.role;
+    }
+
+    async function loadEvents() {
+      if (!currentUser) {
+        const res = await fetch(`${SUPABASE_URL}/rest/v1/events?visibility=eq.All&order=start_local.asc`, {
+          headers: {
+            apikey: SUPABASE_ANON_KEY,
+            Authorization: `Bearer ${SUPABASE_ANON_KEY}`
+          }
+        });
+        if (!res.ok) {
+          document.getElementById("metaSub").textContent = "Failed to load from Supabase: HTTP " + res.status;
+          allEvents = [];
+        } else {
+          allEvents = await res.json();
+        }
+      } else {
+        const { data, error } = await supabase.from("events").select("*").order("start_local", { ascending: true });
+        if (error) {
+          document.getElementById("metaSub").textContent = "Failed to load from Supabase: " + error.message;
+          allEvents = [];
+        } else {
+          allEvents = data || [];
+        }
+      }
+      applyFilters();
+    }
+
+    document.getElementById("prevMonthBtn").onclick = () => { currentMonth -= 1; if (currentMonth < 0) { currentMonth = 11; currentYear -= 1; } renderCalendar(); };
+    document.getElementById("nextMonthBtn").onclick = () => { currentMonth += 1; if (currentMonth > 11) { currentMonth = 0; currentYear += 1; } renderCalendar(); };
+    monthSelect.onchange = () => { const [y, m] = monthSelect.value.split("-").map(Number); currentYear = y; currentMonth = m; renderCalendar(); };
+    document.querySelectorAll("#layerBar .layer-pill").forEach((btn) => {
+      btn.onclick = () => {
+        if (btn.disabled) return;
+        selectedLayer = btn.dataset.layer;
+        applyFilters();
+      };
+    });
+    document.getElementById("scopeFilter").onchange = applyFilters;
+    document.getElementById("searchInput").oninput = applyFilters;
+
+    const modal = document.getElementById("loginModal");
+    document.getElementById("openLoginBtn").onclick = () => { modal.classList.add("open"); };
+    document.getElementById("closeLoginBtn").onclick = () => { modal.classList.remove("open"); };
+    document.getElementById("signOutBtn").onclick = async () => { await supabase.auth.signOut(); };
+
+    document.getElementById("loginForm").onsubmit = async (e) => {
+      e.preventDefault();
+      const email = document.getElementById("loginEmail").value.trim();
+      const password = document.getElementById("loginPassword").value;
+      const errEl = document.getElementById("loginError");
+      errEl.className = "status-msg";
+      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      if (error) {
+        errEl.textContent = error.message;
+        errEl.className = "status-msg err";
+        return;
+      }
+      modal.classList.remove("open");
+    };
+
+    supabase.auth.onAuthStateChange(async (_event, session) => {
+      currentUser = session?.user || null;
+      if (currentUser) {
+        currentRole = await fetchRoleForUser(currentUser.id);
+        document.getElementById("openLoginBtn").style.display = "none";
+        document.getElementById("signOutBtn").style.display = "inline-block";
+      } else {
+        currentRole = "Public";
+        document.getElementById("openLoginBtn").style.display = "inline-block";
+        document.getElementById("signOutBtn").style.display = "none";
+      }
+      document.getElementById("roleBadge").textContent = `Role: ${currentRole}`;
+      await loadEvents();
+    });
+  </script>
+</body>
+</html>
